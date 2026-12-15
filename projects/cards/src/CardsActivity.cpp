@@ -12067,13 +12067,20 @@ void CardsActivity::drawPanelAero(nxui::Renderer& r, float a) {
     };
     // Play: a green glass orb.
     const float pd = 58.f * (1.f - 0.06f * pressedOf(0)), px = 30.f + 29.f;
-    aeroOrb(r, px, cy, pd, nxui::Color(0.31f, 0.89f, 0.36f, 1.f), a);
-    icon(r, "play", px + 2.f, cy, 24.f, kWhite.withAlpha(a));
+    // The orbs are pictures (romfs icons/aero_<look>_<name>.png): the glass, the shine and the
+    // symbol drawn once at full quality. The orb fills 224 of the picture's 256 (its shadow around it).
+    const int tone = aeroTone();
+    const std::string look = tone == 2 ? "aero_jolly_" : tone == 1 ? "aero_dark_" : "aero_sky_";
+    auto orbPic = [&](const char* name, float x, float y, float d) {
+        const std::string file = look + name;
+        icon(r, file.c_str(), x, y + d * 0.02f, d * 256.f / 224.f, kWhite.withAlpha(a));
+    };
+    orbPic("play", px, cy, pd);
     m_bottomHit[0] = {px - 34.f, bar.y, 68.f, bar.height};
     if (bottom && m_bottomSel == 0)
         r.drawRoundedRectOutline({px - pd * 0.5f - 5.f, cy - pd * 0.5f - 5.f, pd + 10.f, pd + 10.f}, accent(ring * a), pd * 0.5f + 5.f, 3.f);
     // The dock, right to left (the panel's slots, as bottomSlots lists them).
-    struct Dock { int slot; const char* icon; const char* label; nxui::Color glow; };
+    struct Dock { int slot; const char* icon; const char* label; nxui::Color glow; const char* art = ""; };
     std::vector<Dock> dock;
     const bool xmas = jolly();
     const nxui::Color red(0.95f, 0.22f, 0.25f, 1.f), gold(1.f, 0.80f, 0.30f, 1.f);
@@ -12092,8 +12099,10 @@ void CardsActivity::drawPanelAero(nxui::Renderer& r, float a) {
     for (const Dock& it : dock) {
         const float ox = dx + itemW * 0.5f, oy = cy - 9.f;
         const float s = 1.f - 0.08f * pressedOf(it.slot);
-        aeroOrb(r, ox, oy, od * s, it.glow, a);
-        icon(r, it.icon, ox, oy, 21.f * s, kWhite.withAlpha(a));
+        const std::string iconName = it.icon;
+        const char* art = iconName == "grid" ? "grid" : iconName == "photo" ? "album" : iconName == "news" ? "news"
+                        : iconName == "music" ? "music" : iconName == "gear" ? "gear" : iconName == "power" ? "power" : "app";
+        orbPic(art, ox, oy, od * s);
         const std::string label = tr(it.label);
         textMid(r, m_fBody, label, ox - measured(m_fBody, label).x * 0.33f, oy + od * 0.5f + 11.f, kWhite.withAlpha(0.92f * a), 0.66f);
         if (bottom && m_bottomSel == it.slot)
