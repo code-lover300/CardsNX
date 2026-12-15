@@ -643,9 +643,10 @@ private:
     void drawTopBarM3(nxui::Renderer& r, float a);
     void drawPanelM3(nxui::Renderer& r, float a);
     void updateM3();
-    bool m3() const { return m_settings.style >= 1; } // (Soft is Material 3's layout in its own look)
+    bool m3() const { return m_settings.style >= 1 && m_settings.style <= 3; } // (Soft is Material 3's layout in its own look)
     bool soft() const { return m_settings.style == 2; }
-    bool snow() const { return m_settings.style == 3; } // (Snow: Material 3's layout, black and white only)
+    bool snow() const { return m_settings.style == 3; }
+    bool aero() const { return m_settings.style == 4; } // Frutiger Aero: the glass layout, Windows 7's glass and orbs // (Snow: Material 3's layout, black and white only)
     bool halo() const { return m_settings.layout == 1; } // Settings > Look > Layout > Halo
     float haloFade(int index) const; // Halo: the cards further from the middle fade
     // The Album's picture growing out of its square in the grid, and back (drawPicker, drawGalleryZoom).
@@ -670,6 +671,9 @@ private:
     void drawGalleryZoom(nxui::Renderer& r);
     bool m_keepGlass = false; // drawing the launch, the way back or the lock screen: glass in every Style
     // A surface: Soft raises it off the background with its shadows (or presses it in); else a plain shape.
+    void aeroGloss(nxui::Renderer& r, const nxui::Rect& b, float radius, float k);
+    void aeroOrb(nxui::Renderer& r, float cx, float cy, float d, const nxui::Color& glow, float a);
+    void drawAeroBar(nxui::Renderer& r, float a);
     void softSurface(nxui::Renderer& r, const nxui::Rect& b, float radius, const nxui::Color& face, float a,
                      bool pressed = false);
     std::vector<int> bottomSlots() const; // the panel's buttons, left to right (activateBottom's numbers)
