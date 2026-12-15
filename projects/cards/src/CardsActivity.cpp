@@ -11550,12 +11550,26 @@ void CardsActivity::frost(nxui::Renderer& r, const nxui::Rect& rect, float radiu
     if (aero() && !m3()) aeroGloss(r, rect, radius, std::min(1.f, tint.a * 2.6f));
 }
 
+// Frutiger Aero: a shine that fades from its top edge down to nothing (the shape drawn in thin
+// bands, each clipped to its strip and fainter than the one above).
+static void aeroShine(nxui::Renderer& r, const nxui::Rect& b, float radius, float top) {
+    constexpr int kBands = 10;
+    const float bh = b.height / kBands;
+    for (int i = 0; i < kBands; ++i) {
+        const float t = static_cast<float>(i) / (kBands - 1);
+        const float alpha = top * (1.f - t) * (1.f - t);
+        if (alpha <= 0.003f) break;
+        r.pushClipRect({b.x - 1.f, b.y + bh * static_cast<float>(i), b.width + 2.f, bh + 0.5f});
+        r.drawRoundedRect(b, nxui::Color(1.f, 1.f, 1.f, alpha), radius);
+        r.popClipRect();
+    }
+}
+
 // Frutiger Aero: the shine on the top half of glass, and its edge (dark outside, a light line inside).
 void CardsActivity::aeroGloss(nxui::Renderer& r, const nxui::Rect& b, float radius, float k) {
     if (k <= 0.01f || b.width < 8.f || b.height < 8.f) return;
     const float hh = b.height * 0.48f;
-    r.drawRoundedRect({b.x + 2.f, b.y + 2.f, b.width - 4.f, hh}, nxui::Color(1.f, 1.f, 1.f, 0.10f * k),
-                      std::min(std::max(0.f, radius - 2.f), hh * 0.5f));
+    aeroShine(r, {b.x + 2.f, b.y + 2.f, b.width - 4.f, hh}, std::min(std::max(0.f, radius - 2.f), hh * 0.5f), 0.14f * k);
     r.drawRoundedRectOutline(b, nxui::Color(0.f, 0.f, 0.f, 0.45f * k), radius, 1.f);
     r.drawRoundedRectOutline({b.x + 1.f, b.y + 1.f, b.width - 2.f, b.height - 2.f}, nxui::Color(1.f, 1.f, 1.f, 0.30f * k),
                              std::max(0.f, radius - 1.f), 1.f);
@@ -11572,10 +11586,8 @@ void CardsActivity::aeroOrb(nxui::Renderer& r, float cx, float cy, float d, cons
         const float gr = rad * (0.62f - 0.34f * t);
         r.drawCircle({cx, cy + rad - gr - rad * 0.04f}, gr, glow.withAlpha((0.16f + 0.10f * t) * a), 40);
     }
-    const float gw = d * 0.70f, gh = d * 0.44f;
-    r.drawRoundedRect({cx - gw * 0.5f, cy - rad + d * 0.06f, gw, gh}, nxui::Color(1.f, 1.f, 1.f, 0.30f * a), gh * 0.5f);
-    r.drawRoundedRect({cx - gw * 0.36f, cy - rad + d * 0.08f, gw * 0.72f, gh * 0.45f}, nxui::Color(1.f, 1.f, 1.f, 0.22f * a),
-                      gh * 0.22f);
+    const float gw = d * 0.74f, gh = d * 0.46f;
+    aeroShine(r, {cx - gw * 0.5f, cy - rad + d * 0.04f, gw, gh}, gh * 0.5f, 0.42f * a);
     r.drawRoundedRectOutline({cx - rad, cy - rad, d, d}, nxui::Color(0.f, 0.f, 0.f, 0.7f * a), rad, 1.f);
     r.drawRoundedRectOutline({cx - rad + 1.f, cy - rad + 1.f, d - 2.f, d - 2.f}, nxui::Color(1.f, 1.f, 1.f, 0.35f * a), rad - 1.f, 1.f);
 }
@@ -11779,7 +11791,7 @@ void CardsActivity::drawAeroBar(nxui::Renderer& r, float a) {
         const bool here = page == m_page;
         if (here) {
             r.drawRoundedRect(tab, nxui::Color(0.20f, 0.45f, 0.78f, 0.55f * a), 17.f);
-            r.drawRoundedRect({tab.x + 2.f, tab.y + 2.f, tab.width - 4.f, 15.f}, nxui::Color(1.f, 1.f, 1.f, 0.28f * a), 8.f);
+            aeroShine(r, {tab.x + 2.f, tab.y + 2.f, tab.width - 4.f, 16.f}, 8.f, 0.32f * a);
             r.drawRoundedRectOutline(tab, nxui::Color(0.f, 0.f, 0.f, 0.5f * a), 17.f, 1.f);
             r.drawRoundedRectOutline({tab.x + 1.f, tab.y + 1.f, tab.width - 2.f, tab.height - 2.f},
                                      nxui::Color(0.75f, 0.88f, 1.f, 0.7f * a), 16.f, 1.f);
@@ -12312,10 +12324,13 @@ void CardsActivity::drawPanel(nxui::Renderer& r, float a) {
                           playRect.height * 0.5f);
         r.drawRoundedRect(playRect, nxui::Color(0.13f, 0.55f, 0.16f, a), playRect.height * 0.5f);
         const float gh = playRect.height * 0.62f;
-        r.drawRoundedRect({playRect.x + 6.f, playRect.y + playRect.height - gh - 3.f, playRect.width - 12.f, gh},
-                          nxui::Color(0.45f, 0.92f, 0.35f, 0.55f * a), gh * 0.5f);
-        r.drawRoundedRect({playRect.x + 10.f, playRect.y + 4.f, playRect.width - 20.f, playRect.height * 0.42f},
-                          nxui::Color(1.f, 1.f, 1.f, 0.38f * a), playRect.height * 0.21f);
+        for (int i = 0; i < 4; ++i) { // the light from below: softer the higher it reaches
+            const float f = static_cast<float>(i) / 3.f, hh = gh * (1.f - 0.45f * f);
+            r.drawRoundedRect({playRect.x + 6.f + 10.f * f, playRect.y + playRect.height - hh - 3.f, playRect.width - 12.f - 20.f * f, hh},
+                              nxui::Color(0.45f, 0.92f, 0.35f, 0.18f * a), hh * 0.5f);
+        }
+        aeroShine(r, {playRect.x + 8.f, playRect.y + 3.f, playRect.width - 16.f, playRect.height * 0.5f}, playRect.height * 0.25f,
+                  0.5f * a);
         r.drawRoundedRectOutline(playRect, nxui::Color(0.03f, 0.22f, 0.05f, 0.9f * a), playRect.height * 0.5f, 1.f);
     } else {
         r.drawRoundedRect(playRect, kWhite.withAlpha(a), playRect.height * 0.5f);
