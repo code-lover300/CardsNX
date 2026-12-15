@@ -12087,8 +12087,11 @@ void CardsActivity::drawPanelAero(nxui::Renderer& r, float a) {
     const int tone = aeroTone();
     const std::string look = tone == 2 ? "aero_jolly_" : tone == 1 ? "aero_dark_" : "aero_sky_";
     auto orbPic = [&](const char* name, float x, float y, float d) {
+        // (drawn at exactly the picture's pixels, on whole pixels: no resampling, so they stay sharp.
+        // The pictures are made at 50 px (the dock) and 66 px (Play), the orb filling 224/256 of them.)
         const std::string file = look + name;
-        icon(r, file.c_str(), x, y + d * 0.02f, d * 256.f / 224.f, kWhite.withAlpha(a));
+        const float size = std::round(d * 256.f / 224.f);
+        icon(r, file.c_str(), std::round(x), std::round(y + d * 0.02f), size, kWhite.withAlpha(a));
     };
     orbPic("play", px, cy, pd);
     m_bottomHit[0] = {px - 34.f, bar.y, 68.f, bar.height};
