@@ -73,7 +73,18 @@ void applyLayout(bool m3, bool halo, bool aero = false) {
     kPanel = m3 ? (halo ? nxui::Rect{140.f, 530.f, 1000.f, 170.f} : nxui::Rect{131.f, 530.f, 1122.f, 170.f})
                : nxui::Rect{186.f, 503.f, 907.f, 207.f};
     kPanelRadius = m3 ? 46.f : 35.f;
+    if (aero) { // Frutiger Aero: box art standing on one line, a taskbar along the bottom
+        kCardMidY = 330.f;
+        kCardPitch = 206.f;
+        kCardFirstX = 60.f;
+        kCardRadius = 6.f;
+        kPanel = {0.f, 626.f, 1280.f, 94.f};
+        kPanelRadius = 0.f;
+    }
 }
+constexpr float kAeroBase = 492.f;                  // (Frutiger Aero: where the covers stand)
+constexpr float kAeroW = 190.f, kAeroH = 270.f;     // a cover,
+constexpr float kAeroBigW = 260.f, kAeroBigH = 370.f; // the chosen one
 // Material 3's row runs between the rail and the right edge (the cards at its ends narrow).
 constexpr float kM3Left = 131.f, kM3Right = 1253.f;
 constexpr float kM3CardsRight = 1184.f; // (the cards: four whole ones; the next slides in from here)
@@ -10148,7 +10159,7 @@ bool CardsActivity::handleTouch() {
     }
 
     if (in.touchDown()) {
-        m_touchOnCards = m3() ? !m_railWant && y > 140.f && y < 526.f && x > 112.f : y > 100.f && y < 490.f;
+        m_touchOnCards = m3() ? !m_railWant && y > 140.f && y < 526.f && x > 112.f : aero() ? y > 100.f && y < 500.f : y > 100.f && y < 490.f;
         m_touchScroll = m_scroll;
         m_dragging = false;
     }
@@ -10224,6 +10235,23 @@ bool CardsActivity::handleTouch() {
                 return true;
             }
         for (int i = 0; i < 5; ++i)
+            if (m_bottomHit[i].contains(x, y)) {
+                m_zone = Zone::Bottom;
+                m_bottomSel = i;
+                activateBottom(i);
+                return true;
+            }
+        return true;
+    }
+    if (aero() && (y < 56.f || y > kPanel.y)) { // Frutiger Aero: the taskbars, as drawn
+        for (int i = 0; i < kTopCount; ++i)
+            if (m_topHit[i].contains(x, y)) {
+                m_zone = Zone::Top;
+                m_topSel = i;
+                activateTop(i);
+                return true;
+            }
+        for (int i = 0; i < 4; ++i)
             if (m_bottomHit[i].contains(x, y)) {
                 m_zone = Zone::Bottom;
                 m_bottomSel = i;
@@ -11655,7 +11683,7 @@ void CardsActivity::drawBackground(nxui::Renderer& r) {
 void CardsActivity::drawTopBar(nxui::Renderer& r, float a) {
     if (m3()) return drawTopBarM3(r, a);
     if (a <= 0.001f) return;
-    if (aero()) drawAeroBar(r, a);
+    if (aero()) return drawTopBarAero(r, a);
     const bool top = m_zone == Zone::Top && !m_moving;
     const float y = kTopY - 18.f * (1.f - a);
     const float ring = 0.8f + 0.2f * std::sin(m_decoTime * 5.f);
@@ -11769,7 +11797,7 @@ void CardsActivity::drawTopBar(nxui::Renderer& r, float a) {
 
 // Frutiger Aero: a Windows 7 taskbar across the top, and the pages as tabs under it.
 void CardsActivity::drawAeroBar(nxui::Renderer& r, float a) {
-    const float y0 = -18.f * (1.f - a), h = 94.f;
+    const float y0 = -18.f * (1.f - a), h = 52.f;
     const bool dark = m_settings.glass == 2;
     r.drawGradientRect({0.f, y0, 1280.f, h * 0.5f}, nxui::Color(0.55f, 0.70f, 0.88f, (dark ? 0.22f : 0.34f) * a),
                        nxui::Color(0.25f, 0.42f, 0.62f, (dark ? 0.30f : 0.36f) * a));
@@ -11781,7 +11809,7 @@ void CardsActivity::drawAeroBar(nxui::Renderer& r, float a) {
     // The tabs: each page in your order (not the hidden ones); this one in a glass button.
     if (m_gridOpen) return;
     float x = kCardFirstX - 6.f;
-    const float ty = 104.f + y0 + 18.f * (1.f - a);
+    const float ty = 62.f + y0 + 18.f * (1.f - a);
     for (int p = 0; p < pageCount(); ++p) {
         const int page = m_settings.pageOrder[(size_t)p];
         if (pageHidden(page)) continue;
@@ -11799,6 +11827,205 @@ void CardsActivity::drawAeroBar(nxui::Renderer& r, float a) {
         textMid(r, m_fBody, name, tab.x + 15.f, tab.y + 17.f, (here ? kWhite : kMuted).withAlpha((here ? 1.f : 0.85f) * a), 0.92f);
         x += w + 6.f;
         if (x > 1180.f) break;
+    }
+}
+
+// A Windows 7 taskbar band (the top one, or the bottom one when `bottom`).
+static void aeroBand(nxui::Renderer& r, const nxui::Rect& b, float a, bool dark) {
+    r.drawGradientRect({b.x, b.y, b.width, b.height * 0.5f}, nxui::Color(0.55f, 0.70f, 0.88f, (dark ? 0.20f : 0.32f) * a),
+                       nxui::Color(0.25f, 0.42f, 0.62f, (dark ? 0.30f : 0.36f) * a));
+    r.drawGradientRect({b.x, b.y + b.height * 0.5f, b.width, b.height * 0.5f}, nxui::Color(0.02f, 0.08f, 0.18f, (dark ? 0.66f : 0.50f) * a),
+                       nxui::Color(0.05f, 0.14f, 0.28f, (dark ? 0.60f : 0.44f) * a));
+    r.drawRect({b.x, b.y, b.width, 1.f}, nxui::Color(1.f, 1.f, 1.f, 0.40f * a));
+    r.drawRect({b.x, b.y + 1.f, b.width, 1.f}, nxui::Color(0.f, 0.f, 0.f, 0.35f * a));
+    r.drawRect({b.x, b.y + b.height - 1.f, b.width, 1.f}, nxui::Color(0.f, 0.f, 0.f, 0.6f * a));
+}
+
+// Frutiger Aero's top: a slim taskbar. Its buttons are small glass orbs (menu, Discord, sort on the
+// left; the bell, music, power, settings on the right), you and the status in the middle, and the
+// clock in two lines at the right end, as Windows 7 has it.
+void CardsActivity::drawTopBarAero(nxui::Renderer& r, float a) {
+    drawAeroBar(r, a); // (the band and the page tabs)
+    const bool top = m_zone == Zone::Top && !m_moving;
+    const float y = 26.f - 18.f * (1.f - a), d = 40.f;
+    const float ring = 0.8f + 0.2f * std::sin(m_decoTime * 5.f);
+    auto pressedOf = [this](int index) {
+        return m_pressZone == 0 && m_pressIndex == index ? std::sin(clamp01(m_pressT) * 3.14159f) : 0.f;
+    };
+    auto orb = [&](int id, float x, const char* name) {
+        glassCircle(r, x, y, d, top && m_topSel == id, name, 20.f, a, pressedOf(id));
+        m_topHit[id] = {x - d * 0.5f - 4.f, 0.f, d + 8.f, 54.f};
+    };
+    auto badge = [&](float x, float cy, int count) {
+        const std::string n = count > 99 ? "99+" : std::to_string(count);
+        const float bw = std::max(18.f, measured(m_fBadge, n).x * 0.8f + 10.f);
+        const nxui::Rect b{x, cy, bw, 18.f};
+        r.drawRoundedRect(b, kRed.withAlpha(a), 9.f);
+        textMid(r, m_fBadge, n, b.x + (bw - measured(m_fBadge, n).x * 0.8f) * 0.5f, b.y + 9.f, kWhite.withAlpha(a), 0.8f);
+    };
+    orb(kTopMenu, 30.f, "dots");
+    orb(kTopDiscord, 76.f, "discord");
+#ifdef SWITCHU_MENU
+    const int dms = m_discord.started() ? m_discord.unreadDms() : 0;
+    if (dms > 0) badge(86.f, y - 24.f, dms);
+#endif
+    orb(kTopSort, 122.f, "sort");
+
+    // You, then the tray: battery, temperature, free space, Nextendo.
+    const float sc = 0.82f;
+    float x = 166.f;
+    const float face = 30.f;
+    const nxui::Rect faceRect{x, y - face * 0.5f, face, face};
+    if (m_avatar && m_avatar->valid()) r.drawTextureRounded(m_avatar.get(), faceRect, face * 0.5f, kWhite.withAlpha(a));
+    else r.drawCircle({x + face * 0.5f, y}, face * 0.5f, nxui::Color(1.f, 1.f, 1.f, 0.3f * a), 32);
+    r.drawCircle({x + face - 3.f, y + face * 0.5f - 3.f}, 5.f, nxui::Color(0.03f, 0.06f, 0.12f, a), 16);
+    r.drawCircle({x + face - 3.f, y + face * 0.5f - 3.f}, 3.5f, (m_online ? kGreen : nxui::Color(0.6f, 0.62f, 0.66f, 1.f)).withAlpha(a), 16);
+    m_userHit = m_topHit[kTopUser] = {x - 6.f, 0.f, face + 12.f, 54.f};
+    if (top && m_topSel == kTopUser) r.drawRoundedRectOutline(scaled(faceRect, 1.3f), accent(ring * a), face * 0.65f, 2.5f);
+    x += face + 16.f;
+    auto tray = [&](const std::string& t, const nxui::Color& c) {
+        textMid(r, m_fPill, t, x, y, c.withAlpha(a), sc);
+        x += measured(m_fPill, t).x * sc + 18.f;
+    };
+    if (m_charging) {
+        switchu::battery_drawing::drawLightningBolt(r, {x - 2.f, y - 9.f, 18.f, 18.f}, kGreen.withAlpha(a),
+                                                    nxui::Color(0.f, 0.f, 0.f, 0.25f * a), 0.f);
+        x += 16.f;
+    }
+    tray(m_battery, kWhite);
+    if (m_settings.showTemp && m_temp >= 0) {
+        const bool hot = m_temp >= 60;
+        icon(r, "thermo", x + 7.f, y, 18.f, (hot ? kRed : kWhite).withAlpha(a));
+        x += 16.f;
+        tray(std::to_string(m_temp) + "\xC2\xB0", hot ? kRed : kWhite);
+    }
+    if (m_settings.showFree && !m_free.empty()) {
+        const nxui::Color sd(0.55f, 0.85f, 1.f, a);
+        const nxui::Rect card{x + 1.f, y - 8.f, 12.f, 16.f};
+        r.drawRoundedRectOutline(card, sd, 2.5f, 1.5f);
+        x += 20.f;
+        tray(m_free, kWhite);
+    }
+    if (m_settings.players) {
+        const std::string players = m_playersTotal < 0 ? "?" : std::to_string(m_playersTotal);
+        const float w = 24.f + measured(m_fPill, players).x * sc;
+        m_playersHit = m_topHit[kTopPlayers] = {x - 6.f, 0.f, w + 12.f, 54.f};
+        icon(r, "friends", x + 10.f, y, 22.f, kWhite.withAlpha(a));
+        textMid(r, m_fPill, players, x + 24.f, y, kWhite.withAlpha(a), sc);
+        if (top && m_topSel == kTopPlayers) r.drawRoundedRectOutline({x - 6.f, y - 17.f, w + 12.f, 34.f}, accent(ring * a), 17.f, 2.5f);
+        x += w + 18.f;
+    } else {
+        m_topHit[kTopPlayers] = {};
+    }
+
+    // The clock, Windows 7's way: the time over the date, at the right end.
+    char date[16] = {};
+    const std::time_t now = std::time(nullptr);
+    if (const std::tm* t = std::localtime(&now)) std::strftime(date, sizeof(date), "%m/%d/%Y", t);
+    const float wTime = measured(m_fPill, m_clock).x * 0.78f, wDate = measured(m_fBody, date).x * 0.72f;
+    const float clockR = 1262.f, cw = std::max(wTime, wDate);
+    textMid(r, m_fPill, m_clock, clockR - cw * 0.5f - wTime * 0.5f, y - 9.f, kWhite.withAlpha(a), 0.78f);
+    textMid(r, m_fBody, date, clockR - cw * 0.5f - wDate * 0.5f, y + 11.f, kMuted.withAlpha(a), 0.72f);
+    const float right = clockR - cw - 26.f - d * 0.5f;
+    orb(kTopGear, right, "gear");
+    orb(kTopPower, right - 46.f, "power");
+    orb(kTopMusic, right - 92.f, "music");
+    orb(kTopBell, right - 138.f, "bell");
+    if (m_unread > 0) badge(right - 128.f, y - 24.f, m_unread);
+}
+
+// Frutiger Aero's bottom: a taskbar the width of the screen. A round green Play orb, the chosen
+// game's name and details, and the panel's other buttons as a dock of orbs at the right.
+void CardsActivity::drawPanelAero(nxui::Renderer& r, float a) {
+    if (a <= 0.001f) return;
+    const float slide = 40.f * (1.f - a);
+    const nxui::Rect bar{0.f, kPanel.y + slide, 1280.f, kPanel.height};
+    if (m_frosted) r.drawOffscreenRounded(0, bar, 0.f, kWhite.withAlpha(a));
+    aeroBand(r, bar, a, m_settings.glass == 2);
+    // Where you are in the row, over the bar's left end.
+    auto& page = games();
+    if (!page.empty()) {
+        const int at = std::clamp(sel(), 0, static_cast<int>(page.size()) - 1) + 1;
+        const std::string pos = std::to_string(at) + " / " + std::to_string(page.size());
+        const nxui::Rect track{64.f, kPanel.y - 30.f + slide, 150.f, 4.f};
+        r.drawRoundedRect(track, nxui::Color(1.f, 1.f, 1.f, 0.22f * a), 2.f);
+        const float f = static_cast<float>(at) / static_cast<float>(page.size());
+        r.drawRoundedRect({track.x, track.y, std::max(8.f, track.width * f), track.height}, accent(a), 2.f);
+        textMid(r, m_fBody, pos, track.x + track.width + 12.f, track.y + 2.f, kMuted.withAlpha(a), 0.8f);
+    }
+    const Game* gp = current();
+    const bool bottom = m_zone == Zone::Bottom;
+    const float cy = bar.y + bar.height * 0.5f;
+    const float ring = 0.8f + 0.2f * std::sin(m_decoTime * 5.f);
+    auto pressedOf = [this](int index) {
+        return m_pressZone == 2 && m_pressIndex == index ? std::sin(clamp01(m_pressT) * 3.14159f) : 0.f;
+    };
+    // Play: a green glass orb.
+    const float pd = 72.f * (1.f - 0.06f * pressedOf(0)), px = 64.f;
+    aeroOrb(r, px, cy, pd, nxui::Color(0.35f, 0.95f, 0.30f, 1.f), a);
+    r.drawCircle({px, cy}, pd * 0.5f - 2.f, nxui::Color(0.10f, 0.45f, 0.12f, 0.35f * a), 48);
+    icon(r, "play", px + 2.f, cy, 28.f, kWhite.withAlpha(a));
+    m_bottomHit[0] = {px - 40.f, bar.y, 80.f, bar.height};
+    if (bottom && m_bottomSel == 0) r.drawRoundedRectOutline({px - pd * 0.5f - 5.f, cy - pd * 0.5f - 5.f, pd + 10.f, pd + 10.f},
+                                                             accent(ring * a), pd * 0.5f + 5.f, 3.f);
+    // The dock: options, the page button, the panel button (Settings > Home > Panel button).
+    const float dd = 58.f, right = 1240.f;
+    float dx = right;
+#ifdef SWITCHU_MENU
+    if (!m_settings.panelApp.empty()) {
+        const bool news = m_settings.panelApp == "news";
+        const Game* card = news ? nullptr : panelCard();
+        auto it = card ? m_art.find(card->id) : m_art.end();
+        const nxui::Texture* pic = it != m_art.end() && it->second.icon && it->second.icon->valid() ? it->second.icon.get() : nullptr;
+        glassCircle(r, dx, cy, dd, bottom && m_bottomSel == 3, news ? "news" : pic ? "" : "play", 26.f, a, pressedOf(3));
+        if (pic) r.drawTextureRounded(pic, {dx - 17.f, cy - 17.f, 34.f, 34.f}, 9.f, kWhite.withAlpha(a));
+        else if (card) wantPanelIcon(*card);
+        m_bottomHit[3] = {dx - dd * 0.5f - 6.f, bar.y, dd + 12.f, bar.height};
+        dx -= dd + 14.f;
+    } else {
+        m_bottomHit[3] = {};
+    }
+#else
+    glassCircle(r, dx, cy, dd, bottom && m_bottomSel == 3, "home", 28.f, a, pressedOf(3));
+    m_bottomHit[3] = {dx - dd * 0.5f - 6.f, bar.y, dd + 12.f, bar.height};
+    dx -= dd + 14.f;
+#endif
+    glassCircle(r, dx, cy, dd, bottom && m_bottomSel == 2, "grid", 26.f, a, pressedOf(2));
+    m_bottomHit[2] = {dx - dd * 0.5f - 6.f, bar.y, dd + 12.f, bar.height};
+    int shownPages = 0; // which page: a dot each under the page button
+    for (int page : m_settings.pageOrder) shownPages += pageHidden(page) ? 0 : 1;
+    for (int p = 0, at = 0; p < pageCount(); ++p) {
+        if (pageHidden(m_settings.pageOrder[(size_t)p])) continue;
+        const bool here = m_settings.pageOrder[(size_t)p] == m_page;
+        const float ddx = dx + (static_cast<float>(at++) - static_cast<float>(shownPages - 1) * 0.5f) * 8.f;
+        r.drawCircle({ddx, cy + dd * 0.5f + 6.f}, here ? 2.5f : 1.8f, kWhite.withAlpha((here ? 0.95f : 0.4f) * a), 10);
+    }
+    dx -= dd + 14.f;
+    glassCircle(r, dx, cy, dd, bottom && m_bottomSel == 1, "dots", 24.f, a, pressedOf(1));
+    m_bottomHit[1] = {dx - dd * 0.5f - 6.f, bar.y, dd + 12.f, bar.height};
+    // A thin line between the game and the dock, like the taskbar's.
+    const float sep = dx - dd * 0.5f - 18.f;
+    r.drawRect({sep, bar.y + 16.f, 1.f, bar.height - 32.f}, nxui::Color(0.f, 0.f, 0.f, 0.45f * a));
+    r.drawRect({sep + 1.f, bar.y + 16.f, 1.f, bar.height - 32.f}, nxui::Color(1.f, 1.f, 1.f, 0.18f * a));
+    if (!gp) return;
+    const Game& g = *gp;
+    const float d = easeOut(m_detailIn), da = a * d, tx = px + 52.f + 12.f * (1.f - d);
+    const float maxW = sep - 24.f - tx;
+    if (a >= 0.999f) {
+        const float ts = std::min(0.72f, fitScale(m_fTitle, g.name, maxW / 0.72f) * 0.72f);
+        r.drawText(fit(m_fTitle, g.name, maxW, ts), {tx, bar.y + 14.f}, &m_fTitle, kWhite.withAlpha(da), ts);
+        std::string about;
+        const bool running = isRunning(g.id);
+        const char* word = running ? "Resume" : g.action == "get" ? "Get" : g.path.empty() && g.action.empty() && !g.homebrew ? "Play" : "Open";
+        if (!g.action.empty()) about = g.author;
+        else if (g.homebrew && !g.path.empty()) about = g.author.empty() ? tr("Homebrew") : trf("Homebrew by {author}", {g.author});
+        else about = playTime(g.playSeconds) + "  \xC2\xB7  " + lastPlayed(g.lastPlayed);
+        if (!g.version.empty()) {
+            const std::string vn = versionName(g.version);
+            about += "  \xC2\xB7  " + (vn.empty() ? g.version : vn);
+        }
+        about = std::string("A  ") + tr(word) + "     " + about;
+        r.drawText(fit(m_fBody, about, maxW, 0.85f), {tx, bar.y + 56.f}, &m_fBody, kMuted.withAlpha(da), 0.85f);
     }
 }
 
@@ -11850,6 +12077,15 @@ bool CardsActivity::cardRect(int index, nxui::Rect& card, float& chosen) {
         lift += 22.f + 3.f * std::sin(m_decoTime * 6.f);
     }
     card = {cx - w * 0.5f, kCardMidY - h * 0.5f - lift + 60.f * rise, w, h};
+    if (aero()) { // the chosen cover bigger, the ones after it moved along to make room; all on one line
+        float aw = kAeroW + (kAeroBigW - kAeroW) * grow, ah = kAeroH + (kAeroBigH - kAeroH) * grow;
+        if (m_moving && index == sel()) {
+            aw *= 1.05f;
+            ah *= 1.05f;
+        }
+        const float left = kCardFirstX + rel * kCardPitch + (kAeroBigW - kAeroW) * clamp01(rel) + slide;
+        card = {left, kAeroBase - ah - lift + 60.f * rise, aw, ah};
+    }
     if (m3() && !halo()) {
         if (card.x < kM3Left) {
             card.width -= kM3Left - card.x;
@@ -12255,6 +12491,7 @@ const nxui::Texture* CardsActivity::gameIconTexture() {
 
 void CardsActivity::drawPanel(nxui::Renderer& r, float a) {
     if (m3()) return drawPanelM3(r, a);
+    if (aero()) return drawPanelAero(r, a);
     if (a <= 0.001f) return;
     const nxui::Rect panel{kPanel.x, kPanel.y + 40.f * (1.f - a), kPanel.width, kPanel.height};
     frost(r, panel, kPanelRadius, glassTint(1.12f * a));
