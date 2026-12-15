@@ -176,7 +176,7 @@ struct Settings {
             boxArt = j.value("boxArt", boxArt);
             accent = j.value("accent", accent);
             glass = j.value("glass", glass);
-            style = std::clamp(j.value("style", style), 0, 3);
+            style = std::clamp(j.value("style", style), 0, 5); // (4, 5: Frutiger Aero, Frutiger Aero Jolly)
             layout = std::clamp(j.value("layout", layout), 0, 1);
             gameCardDisplay = std::clamp(j.value("gameCardDisplay", gameCardDisplay), 0, 3);
             gameCardIcons = std::clamp(j.value("gameCardIcons", gameCardIcons), 0, 2);

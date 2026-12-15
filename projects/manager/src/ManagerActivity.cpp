@@ -305,7 +305,7 @@ bool ManagerActivity::onCreate() {
         requestUpdate();
     });
     const nlohmann::json cards = cardsSettings();
-    m_lookStyle = lookValue(cards, "style", 3);
+    m_lookStyle = std::min(lookValue(cards, "style", 5), 3); // (its four buttons; Frutiger Aero is set in CardsNX)
     m_lookLayout = lookValue(cards, "layout", 1);
     for (int i = 0; i < 4; ++i) // CardsNX's look: the four styles, then the two layouts
         m_lookButtons[i] = createButton({637.f + 141.f * static_cast<float>(i), 199.f, 129.f, 105.f}, std::string(kStyleNames[i]),
