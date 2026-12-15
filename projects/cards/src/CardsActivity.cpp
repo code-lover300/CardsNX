@@ -366,7 +366,7 @@ bool takePhoneSettings(Settings& s) {
     auto flag = [&](const char* k, bool& v) {
         if (j.contains(k) && j[k].is_boolean()) v = j[k].get<bool>();
     };
-    num("style", s.style, 0, 4);
+    num("style", s.style, 0, 5);
     num("layout", s.layout, 0, 1);
     num("accent", s.accent, 0, kAccentCount - 1);
     num("glass", s.glass, 0, 2);
@@ -479,11 +479,11 @@ void drawSegment(nxui::Renderer& r, const nxui::Rect& b, const nxui::Color& c, b
 }
 
 // The ring around the chosen card: on it, or (Material 3) right outside it.
-bool gAero = false; // Frutiger Aero (set each frame in draw)
+bool gAero = false, gJolly = false; // Frutiger Aero, and its jolly look (set each frame in draw)
 void cardRing(nxui::Renderer& r, const nxui::Rect& card, const nxui::Color& c, bool m3) {
     if (gAero) { // Windows 7's selection: a pale blue glass box around it (drawn under it: aeroSelection)
         const nxui::Rect o{card.x - 7.f, card.y - 7.f, card.width + 14.f, card.height + 14.f};
-        r.drawRoundedRectOutline(o, nxui::Color(0.63f, 0.82f, 1.f, 0.75f * c.a), 7.f, 1.f);
+        r.drawRoundedRectOutline(o, gJolly ? nxui::Color(0.94f, 0.78f, 0.43f, 0.9f * c.a) : nxui::Color(0.63f, 0.82f, 1.f, 0.75f * c.a), 7.f, 1.f);
         r.drawRect({o.x + 4.f, o.y + 1.f, o.width - 8.f, 1.f}, nxui::Color(1.f, 1.f, 1.f, 0.45f * c.a));
         r.drawRoundedRectOutline(card, nxui::Color(0.f, 0.f, 0.f, 0.85f * c.a), kCardRadius, 1.f);
         return;
@@ -1268,13 +1268,23 @@ void CardsActivity::applyTheme() {
     m_theme.textSecondary = kMuted;
 }
 
+bool CardsActivity::jolly() const {
+    if (m_settings.style == 5) return true;
+    if (m_settings.style != 4) return false;
+    std::string w = m_settings.wallpaper;
+    for (char& c : w) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return w.find("jolly") != std::string::npos || w.find("xmas") != std::string::npos || w.find("christmas") != std::string::npos;
+}
+
 nxui::Color CardsActivity::accent(float a) const {
     if (m3() && m_m3Seed.a > 0.f) return m_m3.primary.withAlpha(a); // Material 3: from the chosen cover
-    if (aero() && m_settings.accent == 0) return nxui::Color(0.45f, 0.78f, 1.f, a); // (Frutiger Aero: white is sky blue)
+    if (aero() && m_settings.accent == 0) // (Frutiger Aero: white is sky blue; jolly, gold)
+        return jolly() ? nxui::Color(1.f, 0.82f, 0.38f, a) : nxui::Color(0.45f, 0.78f, 1.f, a);
     return kAccents[std::clamp(m_settings.accent, 0, kAccentCount - 1)].color.withAlpha(a);
 }
 
 nxui::Color CardsActivity::glassTint(float a) const {
+    if (aero() && jolly()) return nxui::Color(0.36f, 0.03f, 0.07f, 0.55f * a); // (jolly: deep red glass)
     if (aero()) switch (m_settings.glass) { // Windows 7's glass: tinted blue, darker below
         case 0: return nxui::Color(0.30f, 0.52f, 0.78f, 0.20f * a);
         case 2: return nxui::Color(0.02f, 0.05f, 0.11f, 0.62f * a);
@@ -4120,8 +4130,8 @@ const IntroKey kIntroKeys[] = {
     {"-", "Notifications"},
     {"HOME", "Back here from a game"},
 };
-const char* const kStyleNames[] = {"Default", "Material 3", "Soft", "Snow", "Frutiger Aero"};
-constexpr int kStyles = 5;
+const char* const kStyleNames[] = {"Default", "Material 3", "Soft", "Snow", "Frutiger Aero", "Frutiger Aero Jolly"};
+constexpr int kStyles = 6;
 constexpr int kIntroStyles = 4; // (the intro shows the first four side by side; Frutiger Aero is in Settings > Look)
 } // namespace
 
@@ -11409,6 +11419,7 @@ void CardsActivity::drawStep(const char* next) {
 
 void CardsActivity::draw(nxui::Renderer& r) {
     gAero = aero() && !m3();
+    gJolly = gAero && jolly();
     struct DrawTimer {
         CardsActivity* self;
         std::uint64_t start;
@@ -11639,6 +11650,8 @@ void CardsActivity::aeroOrb(nxui::Renderer& r, float cx, float cy, float d, cons
     r.drawRoundedRectOutline({cx - rad + 1.f, cy - rad + 1.f, d - 2.f, d - 2.f}, mix(glow, nxui::Color(1.f, 1.f, 1.f, 1.f), 0.4f).withAlpha(0.45f * a),
                              rad - 1.f, 1.2f);
     r.drawRoundedRectOutline({cx - rad, cy - rad, d, d}, nxui::Color(0.f, 0.f, 0.f, 0.75f * a), rad, 1.f);
+    if (gJolly) r.drawRoundedRectOutline({cx - rad - 2.f, cy - rad - 2.f, d + 4.f, d + 4.f}, nxui::Color(0.91f, 0.73f, 0.29f, 0.9f * a),
+                                         rad + 2.f, 1.8f);
     // the shine: a wide, soft crescent across the top, fading down
     const float gw = d * 0.80f, gh = d * 0.50f;
     aeroShine(r, {cx - gw * 0.5f, cy - rad + d * 0.035f, gw, gh}, gh * 0.5f, 0.62f * a);
@@ -11652,7 +11665,7 @@ void CardsActivity::glassCircle(nxui::Renderer& r, float cx, float cy, float d, 
     d *= s;
     const nxui::Rect box{cx - d * 0.5f, cy - d * 0.5f, d, d};
     if (aero() && !m3()) {
-        aeroOrb(r, cx, cy, d, focused ? accent(1.f) : nxui::Color(0.30f, 0.62f, 1.f, 1.f), a);
+        aeroOrb(r, cx, cy, d, focused ? accent(1.f) : gJolly ? nxui::Color(0.95f, 0.22f, 0.25f, 1.f) : nxui::Color(0.30f, 0.62f, 1.f, 1.f), a);
         if (focused) {
             const float pulse = 0.8f + 0.2f * std::sin(m_decoTime * 5.f);
             r.drawRoundedRectOutline({box.x - 5.f, box.y - 5.f, d + 10.f, d + 10.f}, accent(pulse * a), d * 0.5f + 5.f, 3.f);
@@ -11822,12 +11835,12 @@ void CardsActivity::drawTopBar(nxui::Renderer& r, float a) {
 }
 
 // Frutiger Aero: a Windows 7 taskbar across the top, and the pages as tabs under it.
-static void aeroBand(nxui::Renderer& r, const nxui::Rect& b, float a, bool dark);
+static void aeroBand(nxui::Renderer& r, const nxui::Rect& b, float a, int tone);
 void CardsActivity::drawAeroBar(nxui::Renderer& r, float a) {
     const float y0 = -18.f * (1.f - a);
     const nxui::Rect bar{0.f, y0, 1280.f, kAeroTopH};
     if (m_frosted) r.drawOffscreenRounded(0, bar, 0.f, kWhite.withAlpha(a));
-    aeroBand(r, bar, a, m_settings.glass == 2);
+    aeroBand(r, bar, a, aeroTone());
     // The tabs: each page in your order (not the hidden ones); this one in a glass box.
     if (m_gridOpen) return;
     float x = 52.f;
@@ -11839,7 +11852,11 @@ void CardsActivity::drawAeroBar(nxui::Renderer& r, float a) {
         const float w = measured(m_fBody, name).x * 0.82f + 28.f;
         const nxui::Rect tab{x, ty, w, 30.f};
         const bool here = page == m_page;
-        if (here) {
+        if (here && jolly()) {
+            r.drawGradientRect(tab, nxui::Color(0.86f, 0.20f, 0.24f, 0.85f * a), nxui::Color(0.55f, 0.05f, 0.10f, 0.85f * a));
+            aeroShine(r, {tab.x + 1.f, tab.y + 1.f, tab.width - 2.f, 13.f}, 3.f, 0.30f * a);
+            r.drawRoundedRectOutline(tab, nxui::Color(0.91f, 0.73f, 0.29f, 0.95f * a), 4.f, 1.f);
+        } else if (here) {
             r.drawGradientRect(tab, nxui::Color(0.59f, 0.78f, 1.f, 0.42f * a), nxui::Color(0.27f, 0.51f, 0.82f, 0.30f * a));
             aeroShine(r, {tab.x + 1.f, tab.y + 1.f, tab.width - 2.f, 13.f}, 3.f, 0.30f * a);
             r.drawRoundedRectOutline(tab, nxui::Color(0.63f, 0.82f, 1.f, 0.75f * a), 4.f, 1.f);
@@ -11848,12 +11865,58 @@ void CardsActivity::drawAeroBar(nxui::Renderer& r, float a) {
         x += w + 4.f;
         if (x > 1180.f) break;
     }
+    if (jolly()) { // the greeting at the row's other end
+        const std::string hi = tr("Happy Holidays");
+        textMid(r, m_fBody, hi, 1240.f - measured(m_fBody, hi).x * 0.86f, ty + 15.f, nxui::Color(1.f, 0.93f, 0.78f, a), 0.86f);
+    }
+}
+
+// Frutiger Aero Jolly: a string of lights hanging under the top bar, twinkling, and snow falling
+// slowly over the screen.
+void CardsActivity::drawJolly(nxui::Renderer& r, float a) {
+    if (!gJolly || a <= 0.001f) return;
+    const float t = m_settings.motion ? m_decoTime : 0.f;
+    // the snow (each flake its own place, speed and drift; it wraps round from the bottom)
+    for (int i = 0; i < 46; ++i) {
+        const float r1 = std::fmod(std::abs(std::sin(i * 12.9898f) * 43758.5453f), 1.f);
+        const float r2 = std::fmod(std::abs(std::sin(i * 78.233f) * 12345.678f), 1.f);
+        const float r3 = std::fmod(std::abs(std::sin(i * 39.425f) * 24634.634f), 1.f);
+        const float speed = 14.f + 22.f * r3;
+        const float fy = std::fmod(r2 * 720.f + t * speed, 760.f) - 20.f;
+        const float fx = r1 * 1280.f + 14.f * std::sin(t * 0.6f + i);
+        r.drawCircle({fx, fy}, 1.4f + 1.8f * r3, nxui::Color(1.f, 1.f, 1.f, (0.35f + 0.4f * r3) * a), 10);
+    }
+    // the lights: a dark wire sagging between hooks along the bar's edge, a bulb at each low point
+    const float top = kAeroTopH + 1.f, seg = 1280.f / 20.f;
+    static const nxui::Color kBulbs[] = {nxui::Color(1.f, 0.29f, 0.29f, 1.f), nxui::Color(1.f, 0.82f, 0.29f, 1.f),
+                                         nxui::Color(0.29f, 0.83f, 0.42f, 1.f), nxui::Color(0.35f, 0.69f, 1.f, 1.f)};
+    for (int i = 0; i < 20; ++i) {
+        const float x0 = seg * static_cast<float>(i);
+        nxui::Vec2 last{x0, top};
+        for (int k = 1; k <= 8; ++k) {
+            const float f = static_cast<float>(k) / 8.f;
+            const nxui::Vec2 p{x0 + seg * f, top + 9.f * 4.f * f * (1.f - f)};
+            r.drawLine(last, p, nxui::Color(0.08f, 0.13f, 0.07f, 0.9f * a), 1.3f);
+            last = p;
+        }
+        const float bx = x0 + seg * 0.5f, by = top + 9.f;
+        const float tw = 0.65f + 0.35f * std::sin(t * 2.4f + static_cast<float>(i) * 1.7f);
+        const nxui::Color c = kBulbs[i % 4];
+        r.drawCircle({bx, by + 6.f}, 9.f, c.withAlpha(0.22f * tw * a), 20); // its glow
+        r.drawRect({bx - 2.f, by - 1.f, 4.f, 3.f}, nxui::Color(0.25f, 0.27f, 0.22f, a)); // the cap
+        r.drawRoundedRect({bx - 3.5f, by + 1.f, 7.f, 10.f}, c.withAlpha((0.75f + 0.25f * tw) * a), 3.5f);
+        r.drawCircle({bx - 1.2f, by + 4.f}, 1.2f, nxui::Color(1.f, 1.f, 1.f, 0.7f * a), 8);
+    }
 }
 
 // A Windows 7 taskbar band (the top one, or the bottom one when `bottom`).
-static void aeroBand(nxui::Renderer& r, const nxui::Rect& b, float a, bool dark) {
+static void aeroBand(nxui::Renderer& r, const nxui::Rect& b, float a, int tone) {
     const float h = b.height;
-    if (dark) { // smoked glass: a soft light top half, near black below
+    const bool dark = tone != 0;
+    if (tone == 2) { // jolly: deep red glass, a warm light on its top half
+        r.drawGradientRect({b.x, b.y, b.width, h * 0.5f}, nxui::Color(0.68f, 0.16f, 0.18f, 0.80f * a), nxui::Color(0.42f, 0.04f, 0.08f, 0.84f * a));
+        r.drawGradientRect({b.x, b.y + h * 0.5f, b.width, h * 0.5f}, nxui::Color(0.20f, 0.01f, 0.03f, 0.92f * a), nxui::Color(0.30f, 0.03f, 0.06f, 0.90f * a));
+    } else if (dark) { // smoked glass: a soft light top half, near black below
         r.drawGradientRect({b.x, b.y, b.width, h * 0.5f}, nxui::Color(0.42f, 0.48f, 0.58f, 0.62f * a), nxui::Color(0.14f, 0.17f, 0.23f, 0.72f * a));
         r.drawGradientRect({b.x, b.y + h * 0.5f, b.width, h * 0.5f}, nxui::Color(0.02f, 0.03f, 0.05f, 0.84f * a), nxui::Color(0.06f, 0.08f, 0.11f, 0.80f * a));
     } else { // sky glass: white light over aqua, deeper blue below the line
@@ -11870,6 +11933,11 @@ static void aeroBand(nxui::Renderer& r, const nxui::Rect& b, float a, bool dark)
     }
     r.popClipRect();
     // the edges: a bright line on top, the glow of light along the bottom, a dark line under it
+    if (tone == 2) { // gold trim along both edges
+        r.drawRect({b.x, b.y, b.width, 1.5f}, nxui::Color(0.91f, 0.73f, 0.29f, 0.95f * a));
+        r.drawRect({b.x, b.y + h - 1.5f, b.width, 1.5f}, nxui::Color(0.79f, 0.59f, 0.23f, 0.95f * a));
+        return;
+    }
     r.drawRect({b.x, b.y, b.width, 1.f}, nxui::Color(1.f, 1.f, 1.f, (dark ? 0.45f : 0.85f) * a));
     r.drawRect({b.x, b.y + 1.f, b.width, 1.f}, nxui::Color(1.f, 1.f, 1.f, (dark ? 0.12f : 0.35f) * a));
     r.drawGradientRect({b.x, b.y + h - 10.f, b.width, 9.f}, nxui::Color(0.45f, 0.85f, 1.f, 0.f),
@@ -11907,7 +11975,7 @@ void CardsActivity::drawTopBarAero(nxui::Renderer& r, float a) {
     const float face = 28.f;
     float x = 12.f;
     const nxui::Rect faceRect{x, y - face * 0.5f, face, face};
-    aeroOrb(r, x + face * 0.5f, y, face + 4.f, nxui::Color(0.30f, 0.62f, 1.f, 1.f), a);
+    aeroOrb(r, x + face * 0.5f, y, face + 4.f, jolly() ? nxui::Color(0.95f, 0.22f, 0.25f, 1.f) : nxui::Color(0.30f, 0.62f, 1.f, 1.f), a);
     if (m_avatar && m_avatar->valid()) r.drawTextureRounded(m_avatar.get(), faceRect, face * 0.5f, kWhite.withAlpha(a));
     r.drawCircle({x + face - 2.f, y + face * 0.5f - 3.f}, 3.5f, (m_online ? kGreen : nxui::Color(0.6f, 0.62f, 0.66f, 1.f)).withAlpha(a), 16);
     m_userHit = m_topHit[kTopUser] = {x - 6.f, 0.f, face + 12.f, kAeroTopH + 4.f};
@@ -11951,6 +12019,7 @@ void CardsActivity::drawTopBarAero(nxui::Renderer& r, float a) {
     rx -= 38.f;
     trayIcon(kTopBell, rx, "bell", 22.f);
     if (m_unread > 0) badge(rx + 6.f, y - 18.f, m_unread);
+    drawJolly(r, a);
 }
 
 // Frutiger Aero's bottom: a taskbar the width of the screen. A round green Play orb, the chosen
@@ -11989,7 +12058,7 @@ void CardsActivity::drawPanelAero(nxui::Renderer& r, float a) {
         }
     }
     if (m_frosted) r.drawOffscreenRounded(0, bar, 0.f, kWhite.withAlpha(a));
-    aeroBand(r, bar, a, m_settings.glass == 2);
+    aeroBand(r, bar, a, aeroTone());
     const bool bottom = m_zone == Zone::Bottom;
     const float cy = bar.y + bar.height * 0.5f;
     const float ring = 0.8f + 0.2f * std::sin(m_decoTime * 5.f);
@@ -12006,14 +12075,17 @@ void CardsActivity::drawPanelAero(nxui::Renderer& r, float a) {
     // The dock, right to left (the panel's slots, as bottomSlots lists them).
     struct Dock { int slot; const char* icon; const char* label; nxui::Color glow; };
     std::vector<Dock> dock;
+    const bool xmas = jolly();
+    const nxui::Color red(0.95f, 0.22f, 0.25f, 1.f), gold(1.f, 0.80f, 0.30f, 1.f);
     dock.push_back({2, "grid", "All games", nxui::Color(0.24f, 0.86f, 0.35f, 1.f)});
     dock.push_back({4, "photo", "Album", nxui::Color(1.f, 0.69f, 0.13f, 1.f)});
 #ifdef SWITCHU_MENU
     if (m_settings.panelApp == "news") dock.push_back({3, "news", "News", nxui::Color(0.35f, 0.75f, 1.f, 1.f)});
     else if (!m_settings.panelApp.empty()) dock.push_back({3, "play", "App", nxui::Color(0.35f, 0.75f, 1.f, 1.f)});
 #endif
-    dock.push_back({6, "music", "Music", nxui::Color(0.88f, 0.35f, 0.72f, 1.f)});
-    dock.push_back({7, "gear", "Settings", nxui::Color(0.54f, 0.64f, 0.78f, 1.f)});
+    dock.push_back({6, "music", "Music", xmas ? red : nxui::Color(0.88f, 0.35f, 0.72f, 1.f)});
+    dock.push_back({7, "gear", "Settings", xmas ? nxui::Color(0.85f, 0.88f, 0.92f, 1.f) : nxui::Color(0.54f, 0.64f, 0.78f, 1.f)});
+    if (xmas) dock[1].glow = gold;
     dock.push_back({8, "power", "Power", nxui::Color(1.f, 0.28f, 0.28f, 1.f)});
     const float itemW = 72.f, od = 44.f;
     float dx = 1280.f - 26.f - itemW * static_cast<float>(dock.size()) - 6.f * static_cast<float>(dock.size() - 1);
@@ -12180,7 +12252,8 @@ void CardsActivity::drawCards(nxui::Renderer& r) {
         if (gAero && t > 0.01f) { // the selection box's glass, under the cover
             const nxui::Rect o{card.x - 7.f, card.y - 7.f, card.width + 14.f, card.height + 14.f};
             r.pushClipRect(o);
-            r.drawGradientRect(o, nxui::Color(0.59f, 0.78f, 1.f, 0.42f * t * alpha), nxui::Color(0.27f, 0.51f, 0.82f, 0.22f * t * alpha));
+            if (gJolly) r.drawGradientRect(o, nxui::Color(1.f, 0.89f, 0.59f, 0.45f * t * alpha), nxui::Color(0.82f, 0.59f, 0.16f, 0.22f * t * alpha));
+            else r.drawGradientRect(o, nxui::Color(0.59f, 0.78f, 1.f, 0.42f * t * alpha), nxui::Color(0.27f, 0.51f, 0.82f, 0.22f * t * alpha));
             r.popClipRect();
         }
         r.drawRoundedRect({card.x - 3.f, card.y + 6.f + 6.f * t, card.width + 6.f, card.height + 6.f},

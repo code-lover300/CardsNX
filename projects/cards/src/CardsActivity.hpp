@@ -646,8 +646,10 @@ private:
     bool m3() const { return m_settings.style >= 1 && m_settings.style <= 3; } // (Soft is Material 3's layout in its own look)
     bool soft() const { return m_settings.style == 2; }
     bool snow() const { return m_settings.style == 3; }
-    bool aero() const { return m_settings.style == 4; } // Frutiger Aero: the glass layout, Windows 7's glass and orbs // (Snow: Material 3's layout, black and white only)
-    bool halo() const { return m_settings.layout == 1 && m_settings.style != 4; } // Settings > Look > Layout > Halo
+    bool aero() const { return m_settings.style == 4 || m_settings.style == 5; }
+    bool jolly() const; // Frutiger Aero Jolly, or Frutiger Aero over a Christmas background
+    int aeroTone() const { return jolly() ? 2 : m_settings.glass == 2 ? 1 : 0; } // sky, smoked, jolly // Frutiger Aero: the glass layout, Windows 7's glass and orbs // (Snow: Material 3's layout, black and white only)
+    bool halo() const { return m_settings.layout == 1 && m_settings.style < 4; } // Settings > Look > Layout > Halo
     float haloFade(int index) const; // Halo: the cards further from the middle fade
     // The Album's picture growing out of its square in the grid, and back (drawPicker, drawGalleryZoom).
     float m_galleryOpenAt = -10.f, m_galleryCloseAt = -10.f, m_galleryTexAt = -10.f;
@@ -674,6 +676,7 @@ private:
     void aeroGloss(nxui::Renderer& r, const nxui::Rect& b, float radius, float k);
     void aeroOrb(nxui::Renderer& r, float cx, float cy, float d, const nxui::Color& glow, float a);
     void drawAeroBar(nxui::Renderer& r, float a);
+    void drawJolly(nxui::Renderer& r, float a);
     void drawTopBarAero(nxui::Renderer& r, float a);
     void drawPanelAero(nxui::Renderer& r, float a);
     void softSurface(nxui::Renderer& r, const nxui::Rect& b, float radius, const nxui::Color& face, float a,
