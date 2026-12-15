@@ -689,7 +689,7 @@ private:
     float m_m3Pill = -1.f;   // the rail's page pill: its place among the pages (it slides)
     nxui::Font m_fHead;      // the big title (loaded the first time Material 3 draws)
     bool m_headFont = false;
-    nxui::Rect m_topHit[kTopCount]{}, m_chipHit[4]{}, m_bottomHit[5]{};
+    nxui::Rect m_topHit[kTopCount]{}, m_chipHit[4]{}, m_bottomHit[10]{};
     // The rail (drawRailM3): what's on it, narrow or opened out (the three bars), and the d-pad on it.
     enum RailKind { kRailTop, kRailPage, kRailExtra };
     enum RailExtra { kXNews, kXUsers, kXPages, kXQuick, kXUpdates, kXClose, kXAchievements, kXSearch }; // (opened out only)
