@@ -801,7 +801,14 @@ bool CardsActivity::onCreate() {
         }
     }
     const std::string fonts = std::string(kAssets) + "fonts/";
-    const std::string f5 = fonts + "Inter-500.ttf", f6 = fonts + "Inter-600.ttf", f7 = fonts + "Inter-700.ttf";
+    std::string f5 = fonts + "Inter-500.ttf", f6 = fonts + "Inter-600.ttf", f7 = fonts + "Inter-700.ttf";
+    if (aero()) { // Frutiger Aero: Selawik, Windows 7's look in an open font (SIL OFL; fonts/Selawik-OFL.txt)
+        std::error_code ec;
+        if (std::filesystem::exists(fonts + "Selawik-Regular.ttf", ec) && std::filesystem::exists(fonts + "Selawik-Bold.ttf", ec)) {
+            f5 = fonts + "Selawik-Regular.ttf";
+            f6 = f7 = fonts + "Selawik-Bold.ttf";
+        }
+    }
     if (!m_fTitle.load(gpu, ren, f7, 30) || !m_fPlay.load(gpu, ren, f7, 24) || !m_fLabel.load(gpu, ren, f6, 22)
         || !m_fPill.load(gpu, ren, f6, 19) || !m_fBody.load(gpu, ren, f5, 17) || !m_fBadge.load(gpu, ren, f7, 15)
         || !m_fCount.load(gpu, ren, f7, 21)) {
@@ -11599,6 +11606,15 @@ void CardsActivity::frost(nxui::Renderer& r, const nxui::Rect& rect, float radiu
     if (aero() && !m3()) aeroGloss(r, rect, radius, std::min(1.f, tint.a * 2.6f));
 }
 
+// Frutiger Aero: words straight on the wallpaper, with a soft dark shadow round them (the mockup's glow).
+static void aeroText(nxui::Renderer& r, nxui::Font& font, const std::string& t, float x, float y, const nxui::Color& c, float scale) {
+    const nxui::Color sh(0.f, 0.f, 0.f, 0.32f * c.a);
+    for (const auto& o : {nxui::Vec2{-1.f, 0.f}, nxui::Vec2{1.f, 0.f}, nxui::Vec2{0.f, -1.f}, nxui::Vec2{0.f, 1.5f}})
+        textMid(r, font, t, x + o.x, y + o.y, sh, scale);
+    textMid(r, font, t, x, y + 1.f, nxui::Color(0.f, 0.f, 0.f, 0.45f * c.a), scale);
+    textMid(r, font, t, x, y, c, scale);
+}
+
 // Frutiger Aero: a shine that fades from its top edge down to nothing (the shape drawn in thin
 // bands, each clipped to its strip and fainter than the one above).
 static void aeroShine(nxui::Renderer& r, const nxui::Rect& b, float radius, float top) {
@@ -11861,13 +11877,13 @@ void CardsActivity::drawAeroBar(nxui::Renderer& r, float a) {
             aeroShine(r, {tab.x + 1.f, tab.y + 1.f, tab.width - 2.f, 13.f}, 3.f, 0.30f * a);
             r.drawRoundedRectOutline(tab, nxui::Color(0.63f, 0.82f, 1.f, 0.75f * a), 4.f, 1.f);
         }
-        textMid(r, m_fBody, name, tab.x + 14.f, tab.y + 15.f, kWhite.withAlpha((here ? 1.f : 0.8f) * a), 0.82f);
+        aeroText(r, m_fBody, name, tab.x + 14.f, tab.y + 15.f, kWhite.withAlpha((here ? 1.f : 0.85f) * a), 0.82f);
         x += w + 4.f;
         if (x > 1180.f) break;
     }
     if (jolly()) { // the greeting at the row's other end
         const std::string hi = tr("Happy Holidays");
-        textMid(r, m_fBody, hi, 1240.f - measured(m_fBody, hi).x * 0.86f, ty + 15.f, nxui::Color(1.f, 0.93f, 0.78f, a), 0.86f);
+        aeroText(r, m_fBody, hi, 1240.f - measured(m_fBody, hi).x * 0.86f, ty + 15.f, nxui::Color(1.f, 0.93f, 0.78f, a), 0.86f);
     }
 }
 
@@ -11924,6 +11940,13 @@ static void aeroBand(nxui::Renderer& r, const nxui::Rect& b, float a, int tone) 
         r.drawGradientRect({b.x, b.y + h * 0.5f, b.width, h * 0.5f}, nxui::Color(0.10f, 0.42f, 0.72f, 0.94f * a), nxui::Color(0.17f, 0.55f, 0.84f, 0.92f * a));
     }
     // the edges: a bright line on top, the glow of light along the bottom, a dark line under it
+    // a soft shadow where the bar meets the screen (under the top one, over the bottom one)
+    if (b.y < 1.f) r.drawGradientRect({b.x, b.y + h, b.width, 12.f}, nxui::Color(0.f, 0.f, 0.f, 0.30f * a), nxui::Color(0.f, 0.f, 0.f, 0.f));
+    else r.drawGradientRect({b.x, b.y - 12.f, b.width, 12.f}, nxui::Color(0.f, 0.f, 0.f, 0.f), nxui::Color(0.f, 0.f, 0.f, 0.26f * a));
+    // the glass's sheen: brightest at the top edge, gone by the middle line
+    r.drawGradientRect({b.x, b.y + 1.f, b.width, h * 0.5f}, nxui::Color(1.f, 1.f, 1.f, (tone == 0 ? 0.30f : 0.16f) * a), nxui::Color(1.f, 1.f, 1.f, 0.f));
+    // the middle line's soft edge
+    r.drawRect({b.x, b.y + h * 0.5f, b.width, 1.f}, nxui::Color(0.f, 0.f, 0.f, 0.10f * a));
     if (tone == 2) { // gold trim along both edges
         r.drawRect({b.x, b.y, b.width, 1.5f}, nxui::Color(0.91f, 0.73f, 0.29f, 0.95f * a));
         r.drawRect({b.x, b.y + h - 1.5f, b.width, 1.5f}, nxui::Color(0.79f, 0.59f, 0.23f, 0.95f * a));
@@ -12029,7 +12052,7 @@ void CardsActivity::drawPanelAero(nxui::Renderer& r, float a) {
         r.drawRoundedRect(track, nxui::Color(1.f, 1.f, 1.f, 0.18f * a), 2.f);
         const float f = static_cast<float>(at) / static_cast<float>(page.size());
         r.drawRoundedRect({track.x, track.y, std::max(8.f, track.width * f), track.height}, accent(a), 2.f);
-        textMid(r, m_fBody, pos, track.x + track.width + 10.f, track.y + 2.f, kWhite.withAlpha(a), 0.7f);
+        aeroText(r, m_fBody, pos, track.x + track.width + 10.f, track.y + 2.f, kWhite.withAlpha(a), 0.7f);
     }
     {
         struct Hint { const char* key; const char* label; };
@@ -12040,9 +12063,10 @@ void CardsActivity::drawPanelAero(nxui::Renderer& r, float a) {
             const std::string label = tr(kHints[i].label), key = kHints[i].key;
             const float lw = measured(m_fBody, label).x * 0.74f, kw = std::max(20.f, measured(m_fBadge, key).x * 0.7f + 10.f);
             hx -= lw;
-            textMid(r, m_fBody, label, hx, hy, kWhite.withAlpha(a), 0.74f);
+            aeroText(r, m_fBody, label, hx, hy, kWhite.withAlpha(a), 0.74f);
             hx -= 6.f + kw;
             const nxui::Rect k{hx, hy - 10.f, kw, 20.f};
+            r.drawRoundedRect(k, nxui::Color(0.f, 0.f, 0.f, 0.28f * a), 10.f);
             r.drawRoundedRectOutline(k, nxui::Color(0.87f, 0.91f, 0.95f, a), 10.f, 1.f);
             textMid(r, m_fBadge, key, k.x + (kw - measured(m_fBadge, key).x * 0.7f) * 0.5f, hy, kWhite.withAlpha(a), 0.7f);
             hx -= 18.f;
@@ -12255,6 +12279,13 @@ void CardsActivity::drawCards(nxui::Renderer& r) {
             if (gJolly) r.drawGradientRect(o, nxui::Color(1.f, 0.89f, 0.59f, 0.45f * t * alpha), nxui::Color(0.82f, 0.59f, 0.16f, 0.22f * t * alpha));
             else r.drawGradientRect(o, nxui::Color(0.59f, 0.78f, 1.f, 0.42f * t * alpha), nxui::Color(0.27f, 0.51f, 0.82f, 0.22f * t * alpha));
             r.popClipRect();
+            aeroShine(r, {o.x + 1.f, o.y + 1.f, o.width - 2.f, o.height * 0.35f}, 6.f, 0.22f * t * alpha);
+            const nxui::Color glow = gJolly ? nxui::Color(1.f, 0.82f, 0.38f, 1.f) : nxui::Color(0.45f, 0.75f, 1.f, 1.f);
+            for (int k = 1; k <= 3; ++k) { // a soft glow round it
+                const float g = 3.f * static_cast<float>(k);
+                r.drawRoundedRectOutline({o.x - g, o.y - g, o.width + 2.f * g, o.height + 2.f * g}, glow.withAlpha(0.07f * t * alpha),
+                                         7.f + g, 3.f);
+            }
         }
         r.drawRoundedRect({card.x - 3.f, card.y + 6.f + 6.f * t, card.width + 6.f, card.height + 6.f},
                           nxui::Color(0.f, 0.f, 0.f, shadow * alpha), kCardRadius + 3.f);
@@ -12304,6 +12335,11 @@ void CardsActivity::drawCards(nxui::Renderer& r) {
                     r.drawTextureSub(tex, src, {card.x, gap + rh * f0, card.width, rh / kStrips + 0.5f}, kWhite.withAlpha(fade * alpha * artIn));
                 }
             }
+        }
+        if (gAero && (tex || thumbTex)) { // the mockup's edge: dark outside, a faint light line inside
+            r.drawRoundedRectOutline(card, nxui::Color(0.f, 0.f, 0.f, 0.85f * alpha), kCardRadius, 1.f);
+            r.drawRoundedRectOutline({card.x + 1.f, card.y + 1.f, card.width - 2.f, card.height - 2.f},
+                                     nxui::Color(1.f, 1.f, 1.f, 0.18f * alpha), std::max(0.f, kCardRadius - 1.f), 1.f);
         }
         if (i < sel() && !m_moving && !halo()) // the ones already passed sit back a little
             r.drawRoundedRect(card, nxui::Color(0.f, 0.f, 0.f, 0.30f * (1.f - t) * alpha), kCardRadius);
