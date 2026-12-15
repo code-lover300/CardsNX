@@ -11914,24 +11914,15 @@ static void aeroBand(nxui::Renderer& r, const nxui::Rect& b, float a, int tone) 
     const float h = b.height;
     const bool dark = tone != 0;
     if (tone == 2) { // jolly: deep red glass, a warm light on its top half
-        r.drawGradientRect({b.x, b.y, b.width, h * 0.5f}, nxui::Color(0.68f, 0.16f, 0.18f, 0.80f * a), nxui::Color(0.42f, 0.04f, 0.08f, 0.84f * a));
-        r.drawGradientRect({b.x, b.y + h * 0.5f, b.width, h * 0.5f}, nxui::Color(0.20f, 0.01f, 0.03f, 0.92f * a), nxui::Color(0.30f, 0.03f, 0.06f, 0.90f * a));
+        r.drawGradientRect({b.x, b.y, b.width, h * 0.5f}, nxui::Color(0.70f, 0.17f, 0.19f, 0.94f * a), nxui::Color(0.45f, 0.05f, 0.09f, 0.95f * a));
+        r.drawGradientRect({b.x, b.y + h * 0.5f, b.width, h * 0.5f}, nxui::Color(0.25f, 0.02f, 0.04f, 0.97f * a), nxui::Color(0.33f, 0.04f, 0.07f, 0.96f * a));
     } else if (dark) { // smoked glass: a soft light top half, near black below
-        r.drawGradientRect({b.x, b.y, b.width, h * 0.5f}, nxui::Color(0.42f, 0.48f, 0.58f, 0.62f * a), nxui::Color(0.14f, 0.17f, 0.23f, 0.72f * a));
-        r.drawGradientRect({b.x, b.y + h * 0.5f, b.width, h * 0.5f}, nxui::Color(0.02f, 0.03f, 0.05f, 0.84f * a), nxui::Color(0.06f, 0.08f, 0.11f, 0.80f * a));
+        r.drawGradientRect({b.x, b.y, b.width, h * 0.5f}, nxui::Color(0.40f, 0.45f, 0.54f, 0.88f * a), nxui::Color(0.15f, 0.18f, 0.24f, 0.92f * a));
+        r.drawGradientRect({b.x, b.y + h * 0.5f, b.width, h * 0.5f}, nxui::Color(0.03f, 0.04f, 0.06f, 0.96f * a), nxui::Color(0.07f, 0.09f, 0.12f, 0.94f * a));
     } else { // sky glass: white light over aqua, deeper blue below the line
-        r.drawGradientRect({b.x, b.y, b.width, h * 0.5f}, nxui::Color(0.86f, 0.95f, 1.f, 0.62f * a), nxui::Color(0.47f, 0.76f, 0.95f, 0.55f * a));
-        r.drawGradientRect({b.x, b.y + h * 0.5f, b.width, h * 0.5f}, nxui::Color(0.08f, 0.44f, 0.74f, 0.70f * a), nxui::Color(0.16f, 0.58f, 0.86f, 0.66f * a));
+        r.drawGradientRect({b.x, b.y, b.width, h * 0.5f}, nxui::Color(0.80f, 0.92f, 1.f, 0.88f * a), nxui::Color(0.45f, 0.73f, 0.94f, 0.90f * a));
+        r.drawGradientRect({b.x, b.y + h * 0.5f, b.width, h * 0.5f}, nxui::Color(0.10f, 0.42f, 0.72f, 0.94f * a), nxui::Color(0.17f, 0.55f, 0.84f, 0.92f * a));
     }
-    // light streaks slanting across it, as Windows 7's glass had
-    r.pushClipRect(b);
-    for (float x = -120.f; x < b.width + 120.f; x += 230.f) {
-        const float w = 70.f, s = h * 0.6f;
-        const nxui::Color c(1.f, 1.f, 1.f, (dark ? 0.045f : 0.08f) * a);
-        r.drawTriangle({b.x + x, b.y}, {b.x + x + w, b.y}, {b.x + x + w - s, b.y + h}, c);
-        r.drawTriangle({b.x + x, b.y}, {b.x + x + w - s, b.y + h}, {b.x + x - s, b.y + h}, c);
-    }
-    r.popClipRect();
     // the edges: a bright line on top, the glow of light along the bottom, a dark line under it
     if (tone == 2) { // gold trim along both edges
         r.drawRect({b.x, b.y, b.width, 1.5f}, nxui::Color(0.91f, 0.73f, 0.29f, 0.95f * a));
